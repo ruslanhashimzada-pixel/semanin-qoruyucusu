@@ -1,0 +1,6 @@
+{
+  "name": "Səmanın Qoruyucusu",
+  "description": "Polad qanadlara nəfəs verən təyyarə mühəndisi Rövşən Həşimova həsr olunmuş interaktiv ad günü hekayə kitabı",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
