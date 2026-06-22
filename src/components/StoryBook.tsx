@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Scene } from "../types";
 import { motion, AnimatePresence } from "motion/react";
 import { ChevronLeft, ChevronRight, Volume2, Sparkles, VolumeX, Download, Heart } from "lucide-react";
@@ -105,14 +105,89 @@ interface StoryBookProps {
 
 export default function StoryBook({ scenes, activeIdx, setActiveIdx }: StoryBookProps) {
   const [isPlayingSpeech, setIsPlayingSpeech] = useState(false);
-  const [speechUtterance, setSpeechUtterance] = useState<SpeechSynthesisUtterance | null>(null);
   const [activeAltIdx, setActiveAltIdx] = useState<number>(0);
   const [selectedWishId, setSelectedWishId] = useState<string>("sabina");
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playingAudioUrl, setPlayingAudioUrl] = useState<string | null>(null);
+
   const activeScene = scenes[activeIdx];
   const selectedWish = FAMILY_WISHES.find(w => w.id === selectedWishId);
 
+  const stopAudio = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+    setIsPlayingSpeech(false);
+    setPlayingAudioUrl(null);
+  };
+
+  const playVoice = (type: 'scene' | 'wish', id: number | string, altIdx: number = 0) => {
+    let url = "";
+    if (type === 'scene') {
+      if (id === 1) url = "/audio/scene_0.mp3";
+      else if (id === 2) {
+        url = altIdx === 0 ? "/audio/scene_2.mp3" : "/audio/scene_1.mp3";
+      } else if (id === 3) {
+        url = altIdx === 0 ? "/audio/scene_4.mp3" : "/audio/scene_3.mp3";
+      } else if (id === 4) url = "/audio/scene_5.mp3";
+      else if (id === 5) {
+        url = altIdx === 0 ? "/audio/scene_6.mp3" : "/audio/scene_7.mp3";
+      } else if (id === 6) url = "/audio/scene_8.mp3";
+    } else if (type === 'wish') {
+      const wishMap: Record<string, string> = {
+        sabina: "/audio/wish_0.mp3",
+        rizvan: "/audio/wish_1.mp3",
+        celale: "/audio/wish_2.mp3",
+        ursan: "/audio/wish_3.mp3",
+        ruslan: "/audio/wish_4.mp3",
+        sara: "/audio/wish_5.mp3",
+        selin: "/audio/wish_6.mp3",
+        sabina_neve: "/audio/wish_7.mp3",
+      };
+      url = wishMap[id as string] || "";
+    }
+
+    if (!url) return;
+
+    if (isPlayingSpeech && playingAudioUrl === url) {
+      stopAudio();
+      return;
+    }
+
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+
+    const audio = new Audio(url);
+    audioRef.current = audio;
+    audio.onended = () => {
+      setIsPlayingSpeech(false);
+      setPlayingAudioUrl(null);
+      audioRef.current = null;
+    };
+    audio.onerror = () => {
+      setIsPlayingSpeech(false);
+      setPlayingAudioUrl(null);
+      audioRef.current = null;
+    };
+
+    setPlayingAudioUrl(url);
+    setIsPlayingSpeech(true);
+    audio.play().catch(e => {
+      console.error("Audio play failed:", e);
+      setIsPlayingSpeech(false);
+      setPlayingAudioUrl(null);
+      audioRef.current = null;
+    });
+  };
+
   useEffect(() => {
     setActiveAltIdx(0);
+    stopAudio();
   }, [activeIdx]);
 
   const activeImage = activeScene.customImage 
@@ -122,14 +197,14 @@ export default function StoryBook({ scenes, activeIdx, setActiveIdx }: StoryBook
       : activeScene.defaultImage;
 
   const handleNext = () => {
-    stopSpeech();
+    stopAudio();
     if (activeIdx < scenes.length - 1) {
       setActiveIdx(activeIdx + 1);
     }
   };
 
   const handlePrev = () => {
-    stopSpeech();
+    stopAudio();
     if (activeIdx > 0) {
       setActiveIdx(activeIdx - 1);
     }
@@ -144,61 +219,17 @@ export default function StoryBook({ scenes, activeIdx, setActiveIdx }: StoryBook
     window.addEventListener("keydown", handleKeyDown);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      stopSpeech();
     };
   }, [activeIdx]);
 
-  const speakText = (textToSpeak: string) => {
-    if (!("speechSynthesis" in window)) {
-      alert("Sizin brauzeriniz səs oxuma funksiyasını dəstəkləmir.");
-      return;
-    }
-
-    if (isPlayingSpeech) {
-      stopSpeech();
-      return;
-    }
-
-    window.speechSynthesis.cancel();
-    
-    // Quick sanitization of text (remove markdown-like characters or multiple lines spacing)
-    const cleanText = textToSpeak.replace(/\n\n/g, " . ").replace(/"/g, "");
-    
-    const utterance = new SpeechSynthesisUtterance(cleanText);
-    
-    // Find Azerbaijani/Turkish/English voice
-    const voices = window.speechSynthesis.getVoices();
-    const azVoice = voices.find(v => v.lang.toLowerCase().includes("az") || v.lang.toLowerCase().includes("tr"));
-    
-    if (azVoice) {
-      utterance.voice = azVoice;
-      utterance.lang = azVoice.lang;
-    } else {
-      utterance.lang = "tr-TR"; // Turkish as beautiful fallback
-    }
-
-    utterance.rate = 0.9; // Cozy storytelling pace
-    utterance.pitch = 1.0;
-
-    utterance.onend = () => {
-      setIsPlayingSpeech(false);
+  // Audio cleanup on component unmount
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
     };
-
-    utterance.onerror = () => {
-      setIsPlayingSpeech(false);
-    };
-
-    setSpeechUtterance(utterance);
-    setIsPlayingSpeech(true);
-    window.speechSynthesis.speak(utterance);
-  };
-
-  const stopSpeech = () => {
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-    setIsPlayingSpeech(false);
-  };
+  }, []);
 
   // Safe download of the active caricature
   const downloadImage = (imgSrc: string, title: string) => {
@@ -218,7 +249,7 @@ export default function StoryBook({ scenes, activeIdx, setActiveIdx }: StoryBook
         {scenes.map((scene, idx) => (
           <button
             key={scene.id}
-            onClick={() => { stopSpeech(); setActiveIdx(idx); }}
+            onClick={() => { stopAudio(); setActiveIdx(idx); }}
             className={`w-10 h-10 rounded-full flex items-center justify-center font-mono font-bold text-xs transition-all relative ${
               idx === activeIdx
                 ? "bg-gradient-to-r from-amber-500 to-red-600 text-white shadow-lg scale-110 ring-2 ring-amber-300"
@@ -254,33 +285,64 @@ export default function StoryBook({ scenes, activeIdx, setActiveIdx }: StoryBook
           <div className="flex-1 flex flex-col items-center justify-center p-2 mt-4 w-full">
             {activeScene.alternativeImages && activeScene.alternativeImages.length > 1 && !activeScene.customImage ? (
               <div className="flex flex-col gap-5 w-full">
-                {activeScene.alternativeImages.map((imgUrl, idx) => (
-                  <div key={idx} className="relative rounded-xl overflow-hidden shadow-lg border border-slate-700/60 w-full aspect-[4/3] bg-slate-950 flex flex-col justify-end group/img">
-                    <img
-                      src={imgUrl}
-                      alt={`${activeScene.title} - ${activeScene.alternativeLabels?.[idx] || idx}`}
-                      className="w-full h-full object-cover group-hover/img:scale-102 transition-transform duration-500 absolute inset-0"
-                      referrerPolicy="no-referrer"
-                    />
-                    {/* Dark gradient overlay for label readability */}
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent p-3 pt-8 flex items-center justify-between z-10 pointer-events-auto">
-                      <span className="text-xs sm:text-sm font-bold tracking-wide text-amber-400 drop-shadow">
-                        {activeScene.alternativeLabels?.[idx] || `Variant ${idx + 1}`}
-                      </span>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          downloadImage(imgUrl, `${activeScene.title}_${activeScene.alternativeLabels?.[idx] || idx}`);
-                        }}
-                        className="p-1 px-2.5 text-[10px] sm:text-xs font-bold rounded-lg bg-gradient-to-r from-amber-500 to-red-600 text-slate-950 hover:brightness-110 transition-all flex items-center gap-1 shadow-md"
-                        title="Bu şəkli yüklə"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Yadda Saxla</span>
-                      </button>
+                {activeScene.alternativeImages.map((imgUrl, idx) => {
+                  const altAudioUrl = activeScene.id === 2 
+                    ? (idx === 0 ? "/audio/scene_2.mp3" : "/audio/scene_1.mp3")
+                    : activeScene.id === 3 
+                    ? (idx === 0 ? "/audio/scene_4.mp3" : "/audio/scene_3.mp3")
+                    : activeScene.id === 5 
+                    ? (idx === 0 ? "/audio/scene_6.mp3" : "/audio/scene_7.mp3")
+                    : "";
+                  const isThisPlaying = isPlayingSpeech && playingAudioUrl === altAudioUrl;
+
+                  return (
+                    <div key={idx} className="relative rounded-xl overflow-hidden shadow-lg border border-slate-700/60 w-full aspect-[4/3] bg-slate-950 flex flex-col justify-end group/img">
+                      <img
+                        src={imgUrl}
+                        alt={`${activeScene.title} - ${activeScene.alternativeLabels?.[idx] || idx}`}
+                        className="w-full h-full object-cover group-hover/img:scale-102 transition-transform duration-500 absolute inset-0"
+                        referrerPolicy="no-referrer"
+                      />
+                      {/* Dark gradient overlay for label readability */}
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent p-3 pt-8 flex items-center justify-between z-10 pointer-events-auto gap-2">
+                        <span className="text-xs sm:text-sm font-bold tracking-wide text-amber-400 drop-shadow truncate mr-auto">
+                          {activeScene.alternativeLabels?.[idx] || `Variant ${idx + 1}`}
+                        </span>
+
+                        {altAudioUrl && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveAltIdx(idx);
+                              playVoice('scene', activeScene.id, idx);
+                            }}
+                            className={`p-1 px-2 text-[10px] sm:text-xs font-bold rounded-lg transition-all flex items-center gap-1 shadow-md cursor-pointer ${
+                              isThisPlaying
+                                ? "bg-red-600 hover:bg-red-700 text-white"
+                                : "bg-amber-500 hover:bg-amber-600 text-slate-950"
+                            }`}
+                            title="Bu variantın hekayəsini dinlə"
+                          >
+                            <Volume2 className={`w-3.5 h-3.5 ${isThisPlaying ? "animate-pulse" : ""}`} />
+                            <span>{isThisPlaying ? "Durdur" : "Dinlə"}</span>
+                          </button>
+                        )}
+
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            downloadImage(imgUrl, `${activeScene.title}_${activeScene.alternativeLabels?.[idx] || idx}`);
+                          }}
+                          className="p-1 px-2 text-[10px] sm:text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-700 hover:text-white text-slate-200 border border-slate-700 transition-all flex items-center gap-1 shadow-md cursor-pointer"
+                          title="Bu şəkli yüklə"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Yadda Saxla</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <AnimatePresence mode="wait">
@@ -349,8 +411,8 @@ export default function StoryBook({ scenes, activeIdx, setActiveIdx }: StoryBook
               </div>
               
               <button
-                onClick={() => speakText(activeScene.text)}
-                className={`py-1.5 px-4 rounded-lg font-bold text-xs transition-all flex items-center gap-1 ${
+                onClick={() => playVoice('scene', activeScene.id, activeAltIdx)}
+                className={`py-1.5 px-4 rounded-lg font-bold text-xs transition-all flex items-center gap-1 cursor-pointer ${
                   isPlayingSpeech
                     ? "bg-red-600 hover:bg-red-700 text-white shadow"
                     : "bg-amber-500 hover:bg-amber-600 text-slate-950"
@@ -480,12 +542,18 @@ export default function StoryBook({ scenes, activeIdx, setActiveIdx }: StoryBook
                           
                           <button
                             onClick={() => {
-                              speakText(selectedWish.text);
+                              playVoice('wish', selectedWish.id);
                             }}
-                            className="text-xs font-bold bg-white/50 hover:bg-white/80 p-1.5 px-3 rounded-lg border border-black/10 transition-all flex items-center gap-1 shadow-sm shrink-0 active:scale-95"
+                            className={`text-xs font-bold p-1.5 px-3 rounded-lg border border-black/10 transition-all flex items-center gap-1 shadow-sm shrink-0 active:scale-95 cursor-pointer ${
+                              isPlayingSpeech && playingAudioUrl === (selectedWish.id === "sabina" ? "/audio/wish_0.mp3" : selectedWish.id === "rizvan" ? "/audio/wish_1.mp3" : selectedWish.id === "celale" ? "/audio/wish_2.mp3" : selectedWish.id === "ursan" ? "/audio/wish_3.mp3" : selectedWish.id === "ruslan" ? "/audio/wish_4.mp3" : selectedWish.id === "sara" ? "/audio/wish_5.mp3" : selectedWish.id === "selin" ? "/audio/wish_6.mp3" : selectedWish.id === "sabina_neve" ? "/audio/wish_7.mp3" : "")
+                                ? "bg-red-600 hover:bg-red-700 text-white"
+                                : "bg-white/50 hover:bg-white/80 text-[#991b1b]"
+                            }`}
                           >
-                            <Volume2 className="w-3.5 h-3.5 animate-bounce text-red-700" />
-                            <span className="font-bold">Məktubu Dinlə</span>
+                            <Volume2 className={`w-3.5 h-3.5 ${isPlayingSpeech && playingAudioUrl === (selectedWish.id === "sabina" ? "/audio/wish_0.mp3" : selectedWish.id === "rizvan" ? "/audio/wish_1.mp3" : selectedWish.id === "celale" ? "/audio/wish_2.mp3" : selectedWish.id === "ursan" ? "/audio/wish_3.mp3" : selectedWish.id === "ruslan" ? "/audio/wish_4.mp3" : selectedWish.id === "sara" ? "/audio/wish_5.mp3" : selectedWish.id === "selin" ? "/audio/wish_6.mp3" : selectedWish.id === "sabina_neve" ? "/audio/wish_7.mp3" : "") ? "animate-pulse" : "animate-bounce"}`} />
+                            <span className="font-bold">
+                              {isPlayingSpeech && playingAudioUrl === (selectedWish.id === "sabina" ? "/audio/wish_0.mp3" : selectedWish.id === "rizvan" ? "/audio/wish_1.mp3" : selectedWish.id === "celale" ? "/audio/wish_2.mp3" : selectedWish.id === "ursan" ? "/audio/wish_3.mp3" : selectedWish.id === "ruslan" ? "/audio/wish_4.mp3" : selectedWish.id === "sara" ? "/audio/wish_5.mp3" : selectedWish.id === "selin" ? "/audio/wish_6.mp3" : selectedWish.id === "sabina_neve" ? "/audio/wish_7.mp3" : "") ? "Durdur" : "Məktubu Dinlə"}
+                            </span>
                           </button>
                         </div>
 
