@@ -530,7 +530,7 @@ export default function StoryBook({ scenes, activeIdx, setActiveIdx }: StoryBook
                         {/* Shadow accent */}
                         <div className="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-amber-500 to-red-600 opacity-60"></div>
                         
-                        <div className="flex items-center justify-between mb-4 border-b border-black/10 pb-3">
+                        <div className="flex items-center mb-4 border-b border-black/10 pb-3">
                           <div className="flex items-center gap-2.5">
                             <span className="text-2xl">{selectedWish.avatar}</span>
                             <div>
@@ -539,22 +539,6 @@ export default function StoryBook({ scenes, activeIdx, setActiveIdx }: StoryBook
                               </h4>
                             </div>
                           </div>
-                          
-                          <button
-                            onClick={() => {
-                              playVoice('wish', selectedWish.id);
-                            }}
-                            className={`text-xs font-bold p-1.5 px-3 rounded-lg border border-black/10 transition-all flex items-center gap-1 shadow-sm shrink-0 active:scale-95 cursor-pointer ${
-                              isPlayingSpeech && playingAudioUrl === (selectedWish.id === "sabina" ? "/audio/wish_0.mp3" : selectedWish.id === "rizvan" ? "/audio/wish_1.mp3" : selectedWish.id === "celale" ? "/audio/wish_2.mp3" : selectedWish.id === "ursan" ? "/audio/wish_3.mp3" : selectedWish.id === "ruslan" ? "/audio/wish_4.mp3" : selectedWish.id === "sara" ? "/audio/wish_5.mp3" : selectedWish.id === "selin" ? "/audio/wish_6.mp3" : selectedWish.id === "sabina_neve" ? "/audio/wish_7.mp3" : "")
-                                ? "bg-red-600 hover:bg-red-700 text-white"
-                                : "bg-white/50 hover:bg-white/80 text-[#991b1b]"
-                            }`}
-                          >
-                            <Volume2 className={`w-3.5 h-3.5 ${isPlayingSpeech && playingAudioUrl === (selectedWish.id === "sabina" ? "/audio/wish_0.mp3" : selectedWish.id === "rizvan" ? "/audio/wish_1.mp3" : selectedWish.id === "celale" ? "/audio/wish_2.mp3" : selectedWish.id === "ursan" ? "/audio/wish_3.mp3" : selectedWish.id === "ruslan" ? "/audio/wish_4.mp3" : selectedWish.id === "sara" ? "/audio/wish_5.mp3" : selectedWish.id === "selin" ? "/audio/wish_6.mp3" : selectedWish.id === "sabina_neve" ? "/audio/wish_7.mp3" : "") ? "animate-pulse" : "animate-bounce"}`} />
-                            <span className="font-bold">
-                              {isPlayingSpeech && playingAudioUrl === (selectedWish.id === "sabina" ? "/audio/wish_0.mp3" : selectedWish.id === "rizvan" ? "/audio/wish_1.mp3" : selectedWish.id === "celale" ? "/audio/wish_2.mp3" : selectedWish.id === "ursan" ? "/audio/wish_3.mp3" : selectedWish.id === "ruslan" ? "/audio/wish_4.mp3" : selectedWish.id === "sara" ? "/audio/wish_5.mp3" : selectedWish.id === "selin" ? "/audio/wish_6.mp3" : selectedWish.id === "sabina_neve" ? "/audio/wish_7.mp3" : "") ? "Durdur" : "Məktubu Dinlə"}
-                            </span>
-                          </button>
                         </div>
 
                         <p className="text-slate-950 font-sans italic text-sm sm:text-base leading-relaxed pl-3 border-l-2 border-black/20 whitespace-pre-line drop-shadow-sm font-medium">
